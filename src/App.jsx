@@ -7,6 +7,7 @@ import {
   Clock,
   Info,
   Lock,
+  LogOut,
   Moon,
   Package,
   Pill,
@@ -29,6 +30,7 @@ import { playSuccessChime, startMedicationAlarm, stopMedicationAlarm } from './u
 import SmartBox3DView from './components/SmartBox3DView';
 import QrScannerPanel from './components/QrScannerPanel';
 import AuthOnboardingModal from './components/AuthOnboardingModal';
+import LandingAuthScreen from './components/LandingAuthScreen';
 
 const STORAGE_KEY = 'smartmedbox_partitioned_v3';
 
@@ -40,6 +42,8 @@ const TABS = [
 ];
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [scannedLandingPack, setScannedLandingPack] = useState(null);
   const [role, setRole] = useState('PATIENT'); // PATIENT | CAREGIVER | DOCTOR
   const [activePatientId, setActivePatientId] = useState('PT-RAMESH');
   const [patientsData, setPatientsData] = useState(INITIAL_PATIENTS_DATA);
@@ -71,6 +75,7 @@ export default function App() {
     const qrParam = params.get('qr');
     if (qrParam && QR_PACK_CATALOG[qrParam.toUpperCase()]) {
       const pack = QR_PACK_CATALOG[qrParam.toUpperCase()];
+      setScannedLandingPack(pack);
       setActivePatientId(pack.patientId);
       setSelectedMedId(pack.qrCodeId);
       setActiveTab('dashboard');
@@ -309,6 +314,27 @@ export default function App() {
   // Partition gate: Doctor only sees data if patient granted consent
   const doctorBlocked = role === 'DOCTOR' && !patient.linkedDoctor.consentGranted;
 
+  const handleEnterApp = ({ role: chosenRole, name, phone, email }) => {
+    setRole(chosenRole);
+    if (chosenRole === 'PATIENT' && name) {
+      updateCurrentPatient((rec) => ({
+        ...rec,
+        profile: { ...rec.profile, name, phone, email },
+      }));
+    }
+    setActiveTab(chosenRole === 'PATIENT' ? 'dashboard' : 'caregiver');
+    setIsAuthenticated(true);
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <LandingAuthScreen
+        scannedPack={scannedLandingPack}
+        onEnterApp={handleEnterApp}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <main className="app-main">
@@ -396,6 +422,18 @@ export default function App() {
 
             <button className="icon-circle" onClick={handleReset} title="Reset Data">
               <RotateCcw size={16} />
+            </button>
+
+            <button
+              className="icon-circle"
+              onClick={() => {
+                stopMedicationAlarm();
+                setActiveAlarmMedId(null);
+                setIsAuthenticated(false);
+              }}
+              title="Sign Out / Switch Role"
+            >
+              <LogOut size={16} />
             </button>
           </div>
         </header>
