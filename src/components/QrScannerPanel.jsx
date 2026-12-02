@@ -42,7 +42,7 @@ export default function QrScannerPanel({ linkedPacks, onScanPack }) {
       {/* Left: Bottle Cap / Blister Pack QR Generator & Print Link */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
         <div>
-          <span className="badge badge-blue">STEP 1 &amp; 2 — DISPENSE &amp; QR VERIFICATION</span>
+          <span className="badge badge-blue">PACK &amp; CAP VERIFICATION</span>
           <h2 style={{ margin: '10px 0 6px', fontSize: 20 }}>Bottle Cap &amp; Blister Pack QR Code</h2>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
             Point your smartphone camera at this QR code (or print the label) to open the verified drug record directly.

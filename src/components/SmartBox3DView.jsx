@@ -324,10 +324,10 @@ export default function SmartBox3DView({
             </div>
           </div>
 
-          {/* Interactive Hardware Simulation Actions */}
+          {/* Interactive Hardware Actions */}
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 10 }}>
-              LIVE SENSOR TELEMETRY DEMO (FOR VIDEO &amp; JURY)
+              CELL WEIGHT SENSOR CONTROLS
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <button

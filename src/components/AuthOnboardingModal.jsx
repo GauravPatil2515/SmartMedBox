@@ -40,7 +40,7 @@ export default function AuthOnboardingModal({ patient, onUpdatePatient, onClose 
       }}
     >
       <div className="card" style={{ maxWidth: 480, width: '100%', padding: 24 }}>
-        <span className="badge badge-blue">STEP 4 — PATIENT &amp; GUARDIAN PROFILE</span>
+        <span className="badge badge-blue">PATIENT &amp; GUARDIAN PROFILE</span>
         <h2 style={{ margin: '10px 0 4px', fontSize: 20 }}>Sign In &amp; Link Doctor</h2>
         <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>
           Sign in via Phone + OTP, Email, or Social Login and manage doctor consent.
@@ -86,7 +86,7 @@ export default function AuthOnboardingModal({ patient, onUpdatePatient, onClose 
                 />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>OTP (Demo)</label>
+                <label style={{ fontSize: 12, fontWeight: 600 }}>One-Time Password</label>
                 <input
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
