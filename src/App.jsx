@@ -25,6 +25,13 @@ import AuthOnboardingModal from './components/AuthOnboardingModal';
 
 const STORAGE_KEY = 'smartmedbox_ciia6_state_v1';
 
+const TABS = [
+  { id: 'dashboard', label: 'Home', icon: Pill },
+  { id: 'smartbox', label: 'Smart Box', icon: Package },
+  { id: 'qr', label: 'Scan QR', icon: QrCode },
+  { id: 'caregiver', label: 'Reports', icon: Users },
+];
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [patient, setPatient] = useState(INITIAL_PATIENT);
@@ -37,7 +44,6 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
-  // Load saved state or handle ?qr= query param from physical phone scan
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -48,7 +54,7 @@ export default function App() {
         if (parsed.adherenceLog) setAdherenceLog(parsed.adherenceLog);
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
 
     const params = new URLSearchParams(window.location.search);
@@ -63,10 +69,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ patient, medicines, adherenceLog })
-      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ patient, medicines, adherenceLog }));
     } catch {
       // ignore
     }
@@ -74,7 +77,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(''), 4500);
+    const t = setTimeout(() => setToastMessage(''), 4000);
     return () => clearTimeout(t);
   }, [toastMessage]);
 
@@ -119,41 +122,32 @@ export default function App() {
       minute: '2-digit',
     });
     setSnoozedUntil(target);
-    setToastMessage(`Alarm snoozed for 10 min (next alert at ${target}) for ${med?.name || 'medication'}.`);
+    setToastMessage(`Snoozed ${med?.name || 'dose'} until ${target}.`);
   };
 
   const handleManualDoseAction = (medId, status) => {
     stopMedicationAlarm();
     if (activeAlarmMedId === medId) setActiveAlarmMedId(null);
 
-    let updatedQty = 0;
-    let targetMed = null;
-    setMedicines((prev) =>
-      prev.map((m) => {
-        if (m.qrCodeId !== medId) return m;
-        const nextQty = status === 'TAKEN' ? Math.max(0, m.remainingQty - 1) : m.remainingQty;
-        updatedQty = nextQty;
-        targetMed = { ...m, remainingQty: nextQty };
-        return targetMed;
-      })
-    );
-
     const medObj = medicines.find((m) => m.qrCodeId === medId);
-    if (medObj) {
-      const nextQ = status === 'TAKEN' ? Math.max(0, medObj.remainingQty - 1) : medObj.remainingQty;
-      appendLog(
-        medObj,
-        status,
-        status === 'TAKEN' ? 'Mobile App Confirmation' : 'Skipped by Patient',
-        nextQ
-      );
-      if (status === 'TAKEN') playSuccessChime();
-      setToastMessage(
-        status === 'TAKEN'
-          ? `Logged ${medObj.name} as TAKEN. Remaining: ${nextQ} tablets.`
-          : `Marked ${medObj.name} as SKIPPED. Caregiver notified.`
-      );
-    }
+    if (!medObj) return;
+    const nextQty = status === 'TAKEN' ? Math.max(0, medObj.remainingQty - 1) : medObj.remainingQty;
+
+    setMedicines((prev) =>
+      prev.map((m) => (m.qrCodeId === medId ? { ...m, remainingQty: nextQty } : m))
+    );
+    appendLog(
+      medObj,
+      status,
+      status === 'TAKEN' ? 'App Confirmation' : 'Skipped by Patient',
+      nextQty
+    );
+    if (status === 'TAKEN') playSuccessChime();
+    setToastMessage(
+      status === 'TAKEN'
+        ? `${medObj.name} marked TAKEN (${nextQty} left)`
+        : `${medObj.name} marked SKIPPED`
+    );
   };
 
   const handleSimulateBoxRemoval = (medId) => {
@@ -168,23 +162,21 @@ export default function App() {
     setMedicines((prev) =>
       prev.map((m) => (m.qrCodeId === medId ? { ...m, remainingQty: nextQty } : m))
     );
-    appendLog(medObj, 'TAKEN', `Smart Box Weight Sensor (-${deltaG} g via BLE)`, nextQty);
+    appendLog(medObj, 'TAKEN', `Smart Box Sensor (-${deltaG} g BLE)`, nextQty);
     playSuccessChime();
-    setToastMessage(
-      `Smart Box detected -${deltaG}g in ${medObj.cellId}! ${medObj.name} auto-logged (${nextQty} left).`
-    );
+    setToastMessage(`Smart Box: -${deltaG}g detected in ${medObj.cellId} • ${nextQty} tablets left`);
   };
 
   const handleRefillCell = (medId) => {
     setMedicines((prev) =>
       prev.map((m) => (m.qrCodeId === medId ? { ...m, remainingQty: m.dispensedQty } : m))
     );
-    setToastMessage('Cell weight recalibrated to full dispensed pack.');
+    setToastMessage('Cell refilled and weight recalibrated.');
   };
 
   const handleScanPack = (qrCodeId) => {
     setSelectedMedId(qrCodeId);
-    setToastMessage(`Linked ${QR_PACK_CATALOG[qrCodeId].name} to ${patient.name}.`);
+    setToastMessage(`Verified & linked ${QR_PACK_CATALOG[qrCodeId].name}`);
   };
 
   const handleResetDemo = () => {
@@ -195,391 +187,408 @@ export default function App() {
     setMedicines(Object.values(QR_PACK_CATALOG));
     setAdherenceLog(INITIAL_ADHERENCE_LOG);
     localStorage.removeItem(STORAGE_KEY);
-    setToastMessage('Demo state reset to 30/30 Glimepiride tablets.');
+    setToastMessage('Demo reset to 30/30 Glimepiride tablets.');
   };
 
   const activeAlarmMed = medicines.find((m) => m.qrCodeId === activeAlarmMedId);
 
   return (
-    <div className="app-container">
-      {/* Top Bar */}
-      <header
-        className="card"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 14,
-          marginBottom: 18,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #2563eb, #0d9488)',
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Package size={24} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>SmartMedBox</h1>
-              <span className="badge badge-blue">CIIA-6 Hardware + App</span>
+    <div className="app-shell">
+      {/* Clean Sticky App Header */}
+      <header className="top-bar">
+        <div className="top-bar-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 11,
+                background: 'linear-gradient(135deg, #2563eb, #0d9488)',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Package size={20} />
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-              QR Verification • Smart Alarm System • Bluetooth Weight-Sensing Pillbox
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.1 }}>SmartMedBox</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {bleConnected ? '● BLE Pillbox Connected' : '○ Pillbox Offline'}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span className={`badge ${bleConnected ? 'badge-teal' : 'badge-red'}`}>
-            <Bluetooth size={13} />
-            {bleConnected ? 'Box BLE Online' : 'Box Offline'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              className="btn btn-amber"
+              onClick={() =>
+                activeAlarmMedId
+                  ? stopMedicationAlarm() || setActiveAlarmMedId(null)
+                  : handleTriggerAlarm('GLM-2026-412')
+              }
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
+            >
+              {activeAlarmMedId ? <VolumeX size={15} /> : <BellRing size={15} />}
+              {activeAlarmMedId ? 'Stop' : 'Alarm'}
+            </button>
 
-          <button
-            className="btn btn-amber"
-            onClick={() => (activeAlarmMedId ? stopMedicationAlarm() || setActiveAlarmMedId(null) : handleTriggerAlarm('GLM-2026-412'))}
-            style={{ padding: '8px 14px', fontSize: 13 }}
-          >
-            {activeAlarmMedId ? <VolumeX size={16} /> : <BellRing size={16} />}
-            {activeAlarmMedId ? 'Silence Alarm' : 'Test 08:00 AM Alarm'}
-          </button>
+            <button
+              className="btn btn-outline"
+              onClick={() => setShowAuthModal(true)}
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
+            >
+              <UserCircle2 size={15} />
+              {patient.name.split(' ')[0]}
+            </button>
 
-          <button
-            className="btn btn-outline"
-            onClick={() => setShowAuthModal(true)}
-            style={{ padding: '8px 14px', fontSize: 13 }}
-          >
-            <UserCircle2 size={16} />
-            {patient.name}
-          </button>
-
-          <button
-            className="btn btn-outline"
-            onClick={handleResetDemo}
-            title="Reset 30-tablet demo"
-            style={{ padding: '8px 12px', fontSize: 13 }}
-          >
-            <RotateCcw size={15} />
-          </button>
+            <button
+              className="btn btn-outline"
+              onClick={handleResetDemo}
+              title="Reset Demo"
+              style={{ padding: '7px 10px' }}
+            >
+              <RotateCcw size={14} />
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Active Scheduled Alarm Banner */}
-      {activeAlarmMed && (
-        <div
-          className="card alarm-pulse"
-          style={{
-            marginBottom: 18,
-            background: '#fef2f2',
-            border: '2px solid #ef4444',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Volume2 size={28} color="#dc2626" />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 16, color: '#991b1b' }}>
-                MEDICATION ALARM: Time for {activeAlarmMed.name} ({activeAlarmMed.dosageGuide.dose})
-              </div>
-              <div style={{ fontSize: 13, color: '#b91c1c' }}>
-                {activeAlarmMed.dosageGuide.timing} • Cell LED blinking on {activeAlarmMed.cellId}
+      <main className="app-main">
+        {/* Desktop Segmented Navigation */}
+        <div className="segmented-nav">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`segmented-btn ${activeTab === tab.id ? 'active' : ''}`}
+              >
+                <Icon size={16} />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Alarm Banner */}
+        {activeAlarmMed && (
+          <div
+            className="card alarm-pulse"
+            style={{
+              marginBottom: 16,
+              background: '#fef2f2',
+              border: '2px solid #ef4444',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Volume2 size={24} color="#dc2626" />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 15, color: '#991b1b' }}>
+                  Time for {activeAlarmMed.name} ({activeAlarmMed.dosageGuide.dose})
+                </div>
+                <div style={{ fontSize: 12.5, color: '#b91c1c' }}>
+                  {activeAlarmMed.dosageGuide.timing} • {activeAlarmMed.cellId} LED blinking
+                </div>
               </div>
             </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-success" onClick={() => handleManualDoseAction(activeAlarmMed.qrCodeId, 'TAKEN')}>
+                <CheckCircle2 size={15} /> Taken
+              </button>
+              <button className="btn btn-amber" onClick={handleSnoozeAlarm}>
+                <Clock size={15} /> Snooze
+              </button>
+              <button className="btn btn-outline" onClick={() => handleManualDoseAction(activeAlarmMed.qrCodeId, 'SKIPPED')}>
+                <SkipForward size={15} /> Skip
+              </button>
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-success" onClick={() => handleManualDoseAction(activeAlarmMed.qrCodeId, 'TAKEN')}>
-              <CheckCircle2 size={16} /> Mark Taken
-            </button>
-            <button className="btn btn-amber" onClick={handleSnoozeAlarm}>
-              <Clock size={16} /> Snooze 10m
-            </button>
-            <button className="btn btn-outline" onClick={() => handleManualDoseAction(activeAlarmMed.qrCodeId, 'SKIPPED')}>
-              <SkipForward size={16} /> Skip
-            </button>
+        )}
+
+        {/* Toast */}
+        {toastMessage && (
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: '#0f172a',
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span>✓ {toastMessage}</span>
+            {snoozedUntil && <span className="badge badge-amber">Snoozed to {snoozedUntil}</span>}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          style={{
-            marginBottom: 16,
-            padding: '12px 16px',
-            borderRadius: 12,
-            background: '#0f172a',
-            color: '#fff',
-            fontSize: 13,
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span>✅ {toastMessage}</span>
-          {snoozedUntil && <span className="badge badge-amber">Snoozed until {snoozedUntil}</span>}
-        </div>
-      )}
-
-      {/* Navigation Tabs */}
-      <nav style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
-        {[
-          { id: 'dashboard', label: 'Dashboard & Drug Info', icon: Pill },
-          { id: 'smartbox', label: '3D Smart Box & Weight Sensors', icon: Package },
-          { id: 'qr', label: 'QR Scanner & Pack Label', icon: QrCode },
-          { id: 'caregiver', label: 'Caregiver & Doctor Reports', icon: Users },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`btn ${active ? 'btn-primary' : 'btn-outline'}`}
+        {/* TAB 1: HOME (SIMPLE APP SCREEN) */}
+        {activeTab === 'dashboard' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* Clean Summary Banner */}
+            <div
+              className="card"
+              style={{
+                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                color: '#fff',
+                border: 'none',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+              }}
             >
-              <Icon size={16} />
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* TAB 1: DASHBOARD, ALARMS & DRUG INFORMATION */}
-      {activeTab === 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {/* Top KPI Row */}
-          <div className="grid-4">
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Primary Demo Pack</div>
-              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>Glimepiride 2 mg</div>
-              <div style={{ fontSize: 12, color: 'var(--primary)', marginTop: 4 }}>
-                {medicines[0].remainingQty} / {medicines[0].dispensedQty} tablets left
-              </div>
-            </div>
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Adherence Score</div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--success)', marginTop: 4 }}>{adherenceRate}%</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{adherenceLog.length} logged events</div>
-            </div>
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Smart Box Link</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--teal)', marginTop: 6 }}>
-                {bleConnected ? 'Connected (BLE)' : 'Disconnected'}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Auto weight-delta logging</div>
-            </div>
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Linked Physician</div>
-              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 6 }}>{patient.linkedDoctor.name}</div>
-              <div style={{ fontSize: 12, color: patient.linkedDoctor.consentGranted ? 'var(--success)' : 'var(--amber)', marginTop: 4 }}>
-                {patient.linkedDoctor.consentGranted ? '✓ Live Consent Active' : 'Consent Paused'}
-              </div>
-            </div>
-          </div>
-
-          {/* Schedule + Drug Monograph Split */}
-          <div className="grid-2">
-            {/* Scheduled Doses */}
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <h2 style={{ margin: 0, fontSize: 18 }}>Today’s Medication Schedule</h2>
-                <span className="badge badge-blue">Smart Reminders On</span>
+              <div>
+                <div style={{ fontSize: 12.5, opacity: 0.85, fontWeight: 600 }}>
+                  {patient.condition}
+                </div>
+                <h2 style={{ margin: '4px 0 6px', fontSize: 22 }}>Hello, {patient.name.split(' ')[0]}</h2>
+                <div style={{ fontSize: 13, opacity: 0.9 }}>
+                  Next dose: <strong>Glimepiride 2 mg</strong> at <strong>08:00 AM</strong> ({medicines[0].remainingQty}/{medicines[0].dispensedQty} tablets left)
+                </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {medicines.map((med) => (
-                  <div
-                    key={med.qrCodeId}
-                    onClick={() => setSelectedMedId(med.qrCodeId)}
-                    style={{
-                      padding: 14,
-                      borderRadius: 14,
-                      border: selectedMedId === med.qrCodeId ? '2px solid var(--primary)' : '1px solid var(--border)',
-                      background: selectedMedId === med.qrCodeId ? 'var(--primary-soft)' : 'var(--surface-alt)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: 16 }}>{med.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {med.dosageGuide.timing} • {med.dosageGuide.dose}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{adherenceRate}%</div>
+                  <div style={{ fontSize: 11.5, opacity: 0.85 }}>Adherence</div>
+                </div>
+                <button
+                  className="btn"
+                  style={{ background: '#fff', color: '#1d4ed8' }}
+                  onClick={() => handleSimulateBoxRemoval('GLM-2026-412')}
+                >
+                  <Package size={15} /> Log Box Dose (-1)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              {/* Today's Medicines List */}
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>Your Medicines</h3>
+                  <span className="badge badge-blue">{medicines.length} Active</span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {medicines.map((med) => {
+                    const isSelected = selectedMedId === med.qrCodeId;
+                    return (
+                      <div
+                        key={med.qrCodeId}
+                        onClick={() => setSelectedMedId(med.qrCodeId)}
+                        style={{
+                          padding: 14,
+                          borderRadius: 14,
+                          border: isSelected ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: isSelected ? 'var(--primary-soft)' : '#fff',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: 15 }}>{med.name}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                              {med.dosageGuide.timing} • {med.dosageGuide.dose}
+                            </div>
+                          </div>
+                          <span className="badge badge-teal">
+                            {med.remainingQty}/{med.dispensedQty} left
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                          <button
+                            className="btn btn-success"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleManualDoseAction(med.qrCodeId, 'TAKEN');
+                            }}
+                          >
+                            <CheckCircle2 size={14} /> Take
+                          </button>
+                          <button
+                            className="btn btn-outline"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTriggerAlarm(med.qrCodeId);
+                            }}
+                          >
+                            <BellRing size={14} /> Alarm
+                          </button>
+                          <button
+                            className="btn btn-outline"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleManualDoseAction(med.qrCodeId, 'SKIPPED');
+                            }}
+                          >
+                            Skip
+                          </button>
                         </div>
                       </div>
-                      <span className="badge badge-teal">
-                        {med.cellId}: {med.remainingQty}/{med.dispensedQty} left
-                      </span>
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                      <button
-                        className="btn btn-success"
-                        style={{ padding: '7px 12px', fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleManualDoseAction(med.qrCodeId, 'TAKEN');
-                        }}
-                      >
-                        <CheckCircle2 size={14} /> Mark Taken
-                      </button>
-                      <button
-                        className="btn btn-primary"
-                        style={{ padding: '7px 12px', fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSimulateBoxRemoval(med.qrCodeId);
-                        }}
-                      >
-                        <Package size={14} /> Simulate Box Take (-1)
-                      </button>
-                      <button
-                        className="btn btn-outline"
-                        style={{ padding: '7px 12px', fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleManualDoseAction(med.qrCodeId, 'SKIPPED');
-                        }}
-                      >
-                        Skip
-                      </button>
+              {/* Clean Drug Info Sheet */}
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span className="badge badge-green">
+                    <ShieldCheck size={13} /> Verified Pack
+                  </span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Batch {selectedMed.batchNumber} • Exp {selectedMed.expiryDate}
+                  </span>
+                </div>
+
+                <h3 style={{ margin: '0 0 2px', fontSize: 18 }}>{selectedMed.name}</h3>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 14 }}>
+                  {selectedMed.composition}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, lineHeight: 1.45 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--text)' }}>Uses</div>
+                    <div style={{ color: 'var(--text-muted)' }}>{selectedMed.uses}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--text)' }}>Dosage Guide</div>
+                    <div style={{ color: 'var(--text-muted)' }}>
+                      {selectedMed.dosageGuide.dose} • {selectedMed.dosageGuide.frequency} ({selectedMed.dosageGuide.timing})
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--danger)' }}>Side Effects &amp; Warnings</div>
+                    <div style={{ color: 'var(--text-muted)' }}>
+                      {selectedMed.sideEffects} {selectedMed.warnings}
+                    </div>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 10, background: 'var(--surface-alt)', fontSize: 12.5 }}>
+                    <Info size={14} style={{ verticalAlign: 'middle', marginRight: 5, color: 'var(--primary)' }} />
+                    <strong>Storage:</strong> {selectedMed.storage}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: SMART BOX */}
+        {activeTab === 'smartbox' && (
+          <SmartBox3DView
+            medicines={medicines}
+            bleConnected={bleConnected}
+            onToggleBle={() => setBleConnected((v) => !v)}
+            onSimulateBoxRemoval={handleSimulateBoxRemoval}
+            onRefillCell={handleRefillCell}
+            activeAlarmCellId={activeAlarmMed?.cellId || null}
+          />
+        )}
+
+        {/* TAB 3: QR SCANNER */}
+        {activeTab === 'qr' && (
+          <QrScannerPanel linkedPacks={medicines} onScanPack={handleScanPack} />
+        )}
+
+        {/* TAB 4: CAREGIVER & DOCTOR REPORTS */}
+        {activeTab === 'caregiver' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="grid-3">
+              <div className="card">
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Patient</div>
+                <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{patient.name}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{patient.phone}</div>
+              </div>
+              <div className="card">
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Caregiver</div>
+                <div style={{ fontSize: 17, fontWeight: 800, marginTop: 4 }}>{patient.caregiverName}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--primary)' }}>{patient.caregiverPhone}</div>
+              </div>
+              <div className="card">
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Linked Doctor</div>
+                <div style={{ fontSize: 15, fontWeight: 800, marginTop: 4 }}>
+                  <Stethoscope size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+                  {patient.linkedDoctor.name}
+                </div>
+                <div style={{ fontSize: 12, color: patient.linkedDoctor.consentGranted ? 'var(--success)' : 'var(--amber)' }}>
+                  {patient.linkedDoctor.consentGranted ? '✓ Consent Granted' : 'Consent Paused'}
+                </div>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Dose History &amp; Weight Sensor Log</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {adherenceLog.map((log) => (
+                  <div
+                    key={log.id}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'var(--surface-alt)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <div>
+                      <strong>{log.medicine}</strong> <span style={{ color: 'var(--text-muted)' }}>({log.cellId})</span>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {log.date} at {log.time} • {log.method}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ fontSize: 12, fontWeight: 600 }}>{log.remainingAfter} left</span>
+                      <span className={`badge ${log.status === 'SKIPPED' ? 'badge-red' : 'badge-green'}`}>
+                        {log.status}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
-
-            {/* Drug Information Panel (Step 5) */}
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <span className="badge badge-green">
-                  <ShieldCheck size={14} /> {selectedMed.authenticityStatus}
-                </span>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Batch {selectedMed.batchNumber} • Exp {selectedMed.expiryDate}
-                </span>
-              </div>
-
-              <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>{selectedMed.name}</h2>
-              <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>
-                Brand: {selectedMed.brandName} • {selectedMed.manufacturer}
-              </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-                <div style={{ padding: 10, borderRadius: 10, background: 'var(--surface-alt)' }}>
-                  <strong>Composition:</strong> {selectedMed.composition}
-                </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'var(--surface-alt)' }}>
-                  <strong>Uses:</strong> {selectedMed.uses}
-                </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'var(--amber-soft)' }}>
-                  <strong>Dosage Guide:</strong> {selectedMed.dosageGuide.dose} ({selectedMed.dosageGuide.frequency}) — {selectedMed.dosageGuide.timing}
-                </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'var(--danger-soft)' }}>
-                  <strong>Side Effects &amp; Warnings:</strong> {selectedMed.sideEffects} <em>{selectedMed.warnings}</em>
-                </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'var(--primary-soft)' }}>
-                  <Info size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                  <strong>Storage Instructions:</strong> {selectedMed.storage}
-                </div>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </main>
 
-      {/* TAB 2: 3D SMART BOX & WEIGHT SENSORS */}
-      {activeTab === 'smartbox' && (
-        <SmartBox3DView
-          medicines={medicines}
-          bleConnected={bleConnected}
-          onToggleBle={() => setBleConnected((v) => !v)}
-          onSimulateBoxRemoval={handleSimulateBoxRemoval}
-          onRefillCell={handleRefillCell}
-          activeAlarmCellId={activeAlarmMed?.cellId || null}
-        />
-      )}
-
-      {/* TAB 3: QR SCANNER & PRINTABLE LABEL */}
-      {activeTab === 'qr' && (
-        <QrScannerPanel linkedPacks={medicines} onScanPack={handleScanPack} />
-      )}
-
-      {/* TAB 4: CAREGIVER & DOCTOR PORTAL */}
-      {activeTab === 'caregiver' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="grid-3">
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Patient Monitored</div>
-              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{patient.name}</div>
-              <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>{patient.condition}</div>
-            </div>
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Primary Caregiver</div>
-              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{patient.caregiverName}</div>
-              <div style={{ fontSize: 13, color: 'var(--primary)', marginTop: 4 }}>{patient.caregiverPhone}</div>
-            </div>
-            <div className="card">
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Doctor Visibility</div>
-              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 4 }}>
-                <Stethoscope size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                {patient.linkedDoctor.name}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--success)', marginTop: 4 }}>
-                {patient.linkedDoctor.consentGranted ? 'Real-time adherence sync enabled' : 'Disabled by patient'}
-              </div>
-            </div>
-          </div>
-
-          <div className="card">
-            <h2 style={{ margin: '0 0 14px', fontSize: 18 }}>Real-Time Dose History &amp; Weight Sensor Audit</h2>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--border)', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '10px 8px' }}>Date &amp; Time</th>
-                    <th style={{ padding: '10px 8px' }}>Medicine</th>
-                    <th style={{ padding: '10px 8px' }}>Cell</th>
-                    <th style={{ padding: '10px 8px' }}>Status</th>
-                    <th style={{ padding: '10px 8px' }}>Detection Method</th>
-                    <th style={{ padding: '10px 8px' }}>Qty Left</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {adherenceLog.map((log) => (
-                    <tr key={log.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '10px 8px' }}>{log.date} • {log.time}</td>
-                      <td style={{ padding: '10px 8px', fontWeight: 700 }}>{log.medicine}</td>
-                      <td style={{ padding: '10px 8px' }}>{log.cellId}</td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <span className={`badge ${log.status === 'SKIPPED' ? 'badge-red' : 'badge-green'}`}>
-                          {log.status}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 8px', color: 'var(--text-muted)' }}>{log.method}</td>
-                      <td style={{ padding: '10px 8px', fontWeight: 700 }}>{log.remainingAfter} tabs</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile Bottom Navigation */}
+      <nav className="bottom-nav">
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`bottom-nav-btn ${activeTab === tab.id ? 'active' : ''}`}
+            >
+              <Icon size={19} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {showAuthModal && (
         <AuthOnboardingModal
