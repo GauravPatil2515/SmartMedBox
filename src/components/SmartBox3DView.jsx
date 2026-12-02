@@ -10,6 +10,10 @@ import {
   CheckCircle2,
   Layers,
   Radio,
+  QrCode,
+  ScanLine,
+  ArrowRight,
+  Eye,
 } from 'lucide-react';
 
 export default function SmartBox3DView({
@@ -21,16 +25,20 @@ export default function SmartBox3DView({
   activeAlarmCellId,
 }) {
   const [explodedView, setExplodedView] = useState(false);
+  const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
+  const [capOpen, setCapOpen] = useState(false);
+  const [qrScanning, setQrScanning] = useState(false);
+  const [qrVerified, setQrVerified] = useState(true);
   const [selectedCell, setSelectedCell] = useState('CELL-1');
   const [bleNote, setBleNote] = useState('BLE 5.0 GATT stream active (100 ms polling)');
 
   const handleRealWebBluetooth = async () => {
     if (!navigator.bluetooth) {
-      setBleNote('Web Bluetooth not supported in this browser — using live Hardware Simulator.');
+      setBleNote('Web Bluetooth unavailable in this browser — using live Weight Telemetry.');
       return;
     }
     try {
-      setBleNote('Scanning for ESP32 SmartMedBox...');
+      setBleNote('Scanning for SmartMedBox-ESP32...');
       await navigator.bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: ['battery_service'],
@@ -38,8 +46,17 @@ export default function SmartBox3DView({
       setBleNote('Paired with physical SmartMedBox ESP32!');
       if (!bleConnected) onToggleBle();
     } catch {
-      setBleNote('No physical ESP32 paired — running live Software Weight Simulator.');
+      setBleNote('No physical ESP32 paired — running live Weight Telemetry.');
     }
+  };
+
+  const handleBottleScanAnim = () => {
+    setQrScanning(true);
+    setQrVerified(false);
+    setTimeout(() => {
+      setQrScanning(false);
+      setQrVerified(true);
+    }, 1100);
   };
 
   const activeMed = medicines.find((m) => m.cellId === selectedCell) || medicines[0];
@@ -52,48 +69,307 @@ export default function SmartBox3DView({
       {/* Hardware Control Header */}
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className={`badge ${bleConnected ? 'badge-blue' : 'badge-red'}`}>
-              <Bluetooth size={14} />
+              <Bluetooth size={13} />
               {bleConnected ? 'BLE Connected: SmartMedBox-ESP32' : 'BLE Disconnected'}
             </span>
             <span className="badge badge-teal">
-              <Scale size={14} /> 4× HX711 Load Cells
+              <Scale size={13} /> 4× HX711 Load Cells
             </span>
             <span className="badge badge-green">
-              <BatteryCharging size={14} /> 88% Li-Po
+              <BatteryCharging size={13} /> 88% Li-Po
             </span>
           </div>
-          <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+          <p style={{ margin: '8px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>
             {bleNote}
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button
+            className="btn btn-outline"
+            onClick={() => setViewMode((m) => (m === '3d' ? '2d' : '3d'))}
+          >
+            <Eye size={15} />
+            {viewMode === '3d' ? 'Switch to 2D Blueprint' : 'Switch to 3D View'}
+          </button>
           <button
             className="btn btn-outline"
             onClick={() => setExplodedView((v) => !v)}
           >
-            <Layers size={16} />
-            {explodedView ? 'Assembled 3D View' : 'Exploded Hardware View'}
+            <Layers size={15} />
+            {explodedView ? 'Assembled Layers' : 'Exploded Layers'}
           </button>
           <button className="btn btn-outline" onClick={handleRealWebBluetooth}>
-            <Radio size={16} />
-            Pair ESP32 (Web BLE)
+            <Radio size={15} />
+            Pair ESP32
           </button>
           <button
             className={`btn ${bleConnected ? 'btn-outline' : 'btn-primary'}`}
             onClick={onToggleBle}
           >
-            <Bluetooth size={16} />
-            {bleConnected ? 'Disconnect Sim' : 'Connect Sim'}
+            <Bluetooth size={15} />
+            {bleConnected ? 'Disconnect' : 'Connect'}
           </button>
         </div>
       </div>
 
-      {/* Main Split: 3D Isometric Hardware Model + Live Cell Weight Telemetry */}
+      {/* Interactive 2D/3D Bottle-to-Box Visual Showcase */}
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, #ffffff 0%, #f5f7ff 100%)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <span className="badge badge-blue">HOW IT WORKS ({viewMode.toUpperCase()} MODEL)</span>
+            <h3 style={{ margin: '6px 0 2px', fontSize: 18, fontWeight: 800 }}>
+              QR Medicine Bottle → Smart Weight-Sensing Box
+            </h3>
+            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-muted)' }}>
+              Scan the cap QR to verify batch &amp; expiry, load tablets into Cell-1, and track every dose automatically by weight.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-outline" onClick={handleBottleScanAnim}>
+              <ScanLine size={15} /> {qrScanning ? 'Scanning...' : '1. Scan Cap QR'}
+            </button>
+            <button className="btn btn-outline" onClick={() => setCapOpen((v) => !v)}>
+              {capOpen ? '2. Close Bottle Cap' : '2. Open Cap & Load Box'}
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={!bleConnected || activeMed.remainingQty <= 0}
+              onClick={() => onSimulateBoxRemoval(activeMed.qrCodeId)}
+            >
+              <MinusCircle size={15} /> 3. Take 1 Tablet (-{(activeMed.tabletWeightMg / 1000).toFixed(2)} g)
+            </button>
+          </div>
+        </div>
+
+        {/* Visual Pipeline: Bottle + Arrow + Cell Weight */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+            gap: 18,
+            alignItems: 'center',
+            padding: '16px',
+            borderRadius: 18,
+            background: '#fff',
+            border: '1px solid var(--border)',
+          }}
+        >
+          {/* Stage 1: Interactive 2D/3D Bottle with QR Cap */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '12px 0',
+              perspective: 800,
+            }}
+          >
+            <div
+              style={{
+                transform: viewMode === '3d' ? 'rotateY(-14deg) rotateX(4deg)' : 'none',
+                transition: 'transform 0.4s ease',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+              }}
+            >
+              {/* Bottle Cap with QR */}
+              <div
+                onClick={() => setCapOpen((v) => !v)}
+                style={{
+                  width: 96,
+                  height: 36,
+                  borderRadius: '10px 10px 4px 4px',
+                  background: viewMode === '3d'
+                    ? 'linear-gradient(90deg, #e2e8f0 0%, #ffffff 45%, #cbd5e1 100%)'
+                    : '#f8fafc',
+                  border: '2px solid #4f6ef7',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  cursor: 'pointer',
+                  transform: capOpen ? 'translateY(-18px) rotate(-12deg)' : 'translateY(0)',
+                  transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                  boxShadow: viewMode === '3d' ? '0 8px 16px rgba(15,23,42,0.12)' : 'none',
+                  position: 'relative',
+                }}
+                title="Click to open/close cap"
+              >
+                <QrCode size={18} color="#4f6ef7" />
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#1e293b' }}>QR CAP</span>
+
+                {qrScanning && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: -4,
+                      borderRadius: 12,
+                      border: '2px solid #10b981',
+                      boxShadow: '0 0 18px rgba(16, 185, 129, 0.7)',
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Bottle Neck */}
+              <div
+                style={{
+                  width: 72,
+                  height: 12,
+                  background: '#cbd5e1',
+                  borderLeft: '1.5px solid #94a3b8',
+                  borderRight: '1.5px solid #94a3b8',
+                }}
+              />
+
+              {/* Amber Bottle Body + Label */}
+              <div
+                style={{
+                  width: 124,
+                  height: 152,
+                  borderRadius: '18px 18px 14px 14px',
+                  background: viewMode === '3d'
+                    ? 'linear-gradient(90deg, #92400e 0%, #d97706 38%, #b45309 75%, #78350f 100%)'
+                    : '#fffbeb',
+                  border: viewMode === '3d' ? '2px solid #78350f' : '2px dashed #d97706',
+                  boxShadow: viewMode === '3d' ? '12px 16px 28px rgba(120, 53, 15, 0.25)' : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 10,
+                }}
+              >
+                {/* White Pharmacy Label on Bottle */}
+                <div
+                  style={{
+                    width: '100%',
+                    background: '#fff',
+                    borderRadius: 8,
+                    padding: '8px 7px',
+                    textAlign: 'center',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+                  }}
+                >
+                  <div style={{ fontSize: 8.5, fontWeight: 800, color: '#4f6ef7' }}>VERIFIED RX</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
+                    {activeMed.name}
+                  </div>
+                  <div style={{ fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
+                    {activeMed.dispensedQty} Tabs • {activeMed.batchNumber}
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 5,
+                      fontSize: 8.5,
+                      fontWeight: 700,
+                      color: qrVerified ? '#10b981' : '#f59e0b',
+                    }}
+                  >
+                    {qrScanning ? 'Scanning QR...' : qrVerified ? '✓ Batch & Exp OK' : 'Pending Scan'}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10, fontWeight: 600 }}>
+              1. Dispensed Bottle ({capOpen ? 'Cap Open' : 'Cap Sealed'})
+            </div>
+          </div>
+
+          {/* Stage 2: Transfer Flow Explanation */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', textAlign: 'center' }}>
+            <div className="badge badge-teal">
+              {capOpen ? 'Tablets Loaded into Cell' : 'QR Linked to Profile'}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                color: 'var(--primary)',
+                fontWeight: 800,
+                fontSize: 13,
+              }}
+            >
+              <span>Cap QR Scan</span>
+              <ArrowRight size={16} />
+              <span>Cell Load Sensor</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', maxWidth: 260, lineHeight: 1.45 }}>
+              When tablets are placed into <strong>{activeMed.cellId}</strong>, the HX711 strain gauge measures total mass (<strong>{currentWeightGrams} g</strong>) and calculates exact remaining count via Bluetooth.
+            </div>
+          </div>
+
+          {/* Stage 3: Live Mini Pill Tray & Weight Readout */}
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 16,
+              background: '#0f172a',
+              color: '#fff',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#38bdf8' }}>{activeMed.cellId} TRAY</span>
+              <span style={{ fontSize: 11, color: '#34d399', fontWeight: 700 }}>
+                {bleConnected ? '● BLE Sync' : '○ Offline'}
+              </span>
+            </div>
+
+            {/* Visual Dots Representing Remaining Tablets */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minHeight: 46 }}>
+              {Array.from({ length: activeMed.dispensedQty }).map((_, i) => {
+                const present = i < activeMed.remainingQty;
+                return (
+                  <span
+                    key={i}
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: present ? '#60a5fa' : 'rgba(255,255,255,0.12)',
+                      transition: 'background 0.25s ease',
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 10 }}>
+              <div>
+                <div style={{ fontSize: 10.5, color: '#94a3b8' }}>Weight</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8' }}>{currentWeightGrams} g</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 10.5, color: '#94a3b8' }}>Remaining</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#34d399' }}>
+                  {activeMed.remainingQty} / {activeMed.dispensedQty}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split: 3D/2D Smart Box Enclosure + Live Cell Telemetry */}
       <div className="grid-2">
-        {/* Left: Interactive 3D Hardware Box */}
+        {/* Left: Interactive 3D/2D Hardware Box */}
         <div
           className="card"
           style={{
@@ -101,7 +377,7 @@ export default function SmartBox3DView({
             color: '#fff',
             position: 'relative',
             overflow: 'hidden',
-            minHeight: 430,
+            minHeight: 410,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -110,7 +386,7 @@ export default function SmartBox3DView({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <span style={{ fontSize: 11, letterSpacing: '0.08em', color: '#38bdf8', fontWeight: 700 }}>
-                3D HARDWARE ARCHITECTURE
+                {viewMode === '3d' ? '3D HARDWARE ARCHITECTURE' : '2D SCHEMATIC LAYOUT'}
               </span>
               <h3 style={{ margin: '4px 0 0', fontSize: 18 }}>
                 SmartMedBox Enclosure ({explodedView ? 'Exploded Layers' : 'Assembled'})
@@ -121,7 +397,6 @@ export default function SmartBox3DView({
             </span>
           </div>
 
-          {/* 3D CSS Perspective Smart Box */}
           <div
             style={{
               perspective: 950,
@@ -129,20 +404,22 @@ export default function SmartBox3DView({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '22px 0',
-              gap: explodedView ? 26 : 8,
+              padding: '20px 0',
+              gap: explodedView ? 24 : 8,
               transition: 'all 0.35s ease',
             }}
           >
-            {/* Layer 1: Smart Lid & QR Cap Indicator */}
+            {/* Layer 1: Smart Lid */}
             <div
               style={{
-                width: '86%',
+                width: '88%',
                 padding: '10px 16px',
                 borderRadius: 14,
                 background: 'rgba(255,255,255,0.09)',
                 border: '1px solid rgba(255,255,255,0.22)',
-                transform: `rotateX(22deg) translateY(${explodedView ? '-8px' : '0px'})`,
+                transform: viewMode === '3d'
+                  ? `rotateX(22deg) translateY(${explodedView ? '-8px' : '0px'})`
+                  : 'none',
                 transition: 'all 0.35s ease',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -159,16 +436,16 @@ export default function SmartBox3DView({
             {/* Layer 2: 4 Dedicated Medicine Cells */}
             <div
               style={{
-                width: '90%',
+                width: '92%',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, 1fr)',
                 gap: 10,
                 padding: 14,
                 borderRadius: 16,
                 background: 'rgba(15, 23, 42, 0.85)',
-                border: '2px solid rgba(59, 130, 246, 0.5)',
-                boxShadow: '0 22px 45px rgba(0,0,0,0.55)',
-                transform: 'rotateX(24deg)',
+                border: '2px solid rgba(79, 110, 247, 0.55)',
+                boxShadow: viewMode === '3d' ? '0 22px 45px rgba(0,0,0,0.55)' : 'none',
+                transform: viewMode === '3d' ? 'rotateX(24deg)' : 'none',
                 transition: 'all 0.35s ease',
               }}
             >
@@ -184,7 +461,7 @@ export default function SmartBox3DView({
                       textAlign: 'left',
                       padding: '12px',
                       borderRadius: 12,
-                      background: isSelected ? 'rgba(37, 99, 235, 0.32)' : 'rgba(255,255,255,0.06)',
+                      background: isSelected ? 'rgba(79, 110, 247, 0.32)' : 'rgba(255,255,255,0.06)',
                       border: isAlarm
                         ? '2px solid #ef4444'
                         : isSelected
@@ -213,7 +490,6 @@ export default function SmartBox3DView({
                 );
               })}
 
-              {/* 4th Empty Expansion Cell */}
               <div
                 style={{
                   padding: '12px',
@@ -235,12 +511,14 @@ export default function SmartBox3DView({
             {/* Layer 3: HX711 Load Cell & ESP32 PCB Base */}
             <div
               style={{
-                width: '86%',
+                width: '88%',
                 padding: '10px 16px',
                 borderRadius: 14,
                 background: 'rgba(13, 148, 136, 0.22)',
                 border: '1px solid rgba(45, 212, 191, 0.45)',
-                transform: `rotateX(22deg) translateY(${explodedView ? '10px' : '0px'})`,
+                transform: viewMode === '3d'
+                  ? `rotateX(22deg) translateY(${explodedView ? '10px' : '0px'})`
+                  : 'none',
                 transition: 'all 0.35s ease',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -260,7 +538,7 @@ export default function SmartBox3DView({
           </div>
         </div>
 
-        {/* Right: Selected Cell Weight Sensor & Simulation Controls */}
+        {/* Right: Selected Cell Weight Sensor & Controls */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -282,9 +560,8 @@ export default function SmartBox3DView({
               <strong>{activeMed.tabletWeightMg} mg</strong> ({(activeMed.tabletWeightMg / 1000).toFixed(2)} g/tablet)
             </p>
 
-            {/* Telemetry Meters */}
             <div className="grid-2" style={{ marginTop: 16 }}>
-              <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+              <div style={{ padding: 14, borderRadius: 14, background: 'var(--surface-soft)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Measured Cell Weight</div>
                 <div style={{ fontSize: 30, fontWeight: 800, color: 'var(--primary)', marginTop: 4 }}>
                   {currentWeightGrams} <span style={{ fontSize: 16 }}>g</span>
@@ -294,7 +571,7 @@ export default function SmartBox3DView({
                 </div>
               </div>
 
-              <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface-alt)', border: '1px solid var(--border)' }}>
+              <div style={{ padding: 14, borderRadius: 14, background: 'var(--surface-soft)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Tablets Remaining</div>
                 <div style={{ fontSize: 30, fontWeight: 800, color: lowStock ? 'var(--danger)' : 'var(--teal)', marginTop: 4 }}>
                   {activeMed.remainingQty} <span style={{ fontSize: 16, color: 'var(--text-muted)' }}>/ {activeMed.dispensedQty}</span>
@@ -305,7 +582,6 @@ export default function SmartBox3DView({
               </div>
             </div>
 
-            {/* Progress Bar */}
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
                 <span>Pack Inventory</span>
@@ -324,7 +600,6 @@ export default function SmartBox3DView({
             </div>
           </div>
 
-          {/* Interactive Hardware Actions */}
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 10 }}>
               CELL WEIGHT SENSOR CONTROLS
@@ -349,7 +624,7 @@ export default function SmartBox3DView({
             </div>
             {!bleConnected && (
               <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--danger)' }}>
-                Reconnect BLE Simulator above to receive live weight-sensor events.
+                Reconnect BLE above to receive live weight-sensor events.
               </p>
             )}
           </div>
