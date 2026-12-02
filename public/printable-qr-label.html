@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SmartMedBox — Printable Glimepiride 2mg Bottle Cap QR Label</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f1f5f9;
+      padding: 32px;
+      color: #0f172a;
+    }
+    .toolbar {
+      max-width: 720px;
+      margin: 0 auto 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      padding: 14px 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+    .btn-print {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sheet {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      align-items: center;
+    }
+    .label-box {
+      width: 4in;
+      height: 2.3in;
+      background: #fff;
+      border: 2px solid #2563eb;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-sizing: border-box;
+    }
+    .cap-sticker {
+      width: 1.5in;
+      height: 1.5in;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px dashed #0d9488;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <strong>SmartMedBox — CIIA-6 Printable Bottle &amp; Cap QR</strong>
+      <div style="font-size: 12px; color: #64748b;">Glimepiride 2 mg (30 Tablets) • Batch GLM-2026-412</div>
+    </div>
+    <button class="btn-print" onclick="window.print()">Print Labels</button>
+  </div>
+
+  <div class="sheet">
+    <!-- 4.0 x 2.3 in Bottle Label -->
+    <div class="label-box">
+      <div style="flex: 1;">
+        <div style="font-size: 10px; font-weight: 800; color: #2563eb; letter-spacing: 0.06em;">SMARTMEDBOX VERIFIED PACK</div>
+        <div style="font-size: 18px; font-weight: 800; margin-top: 2px;">Glimepiride 2 mg</div>
+        <div style="font-size: 11px; color: #475569; margin-top: 2px;">30 Tablets • Oral Sulfonylurea</div>
+        <div style="margin-top: 8px; font-size: 11px; line-height: 1.5;">
+          <div><strong>Dose:</strong> 1 Tablet Daily (08:00 AM)</div>
+          <div><strong>Batch:</strong> GLM-2026-412</div>
+          <div><strong>Expiry:</strong> 2027-11-30</div>
+          <div><strong>Box Cell:</strong> CELL-1 (200 mg/tab)</div>
+        </div>
+        <div style="margin-top: 8px; font-size: 10px; background: #eff6ff; color: #1d4ed8; padding: 4px 8px; border-radius: 6px; font-weight: 700;">
+          Take before breakfast • Scan QR for App
+        </div>
+      </div>
+      <div style="text-align: center;">
+        <canvas id="qr-bottle"></canvas>
+        <div style="font-size: 9px; color: #64748b; margin-top: 2px;">Scan to Verify</div>
+      </div>
+    </div>
+
+    <!-- Circular Bottle Cap QR Sticker -->
+    <div class="cap-sticker">
+      <canvas id="qr-cap"></canvas>
+      <div style="font-size: 8px; font-weight: 800; color: #0d9488; margin-top: 2px;">GLM-2026-412</div>
+    </div>
+  </div>
+
+  <script>
+    const targetUrl = 'https://gauravpatil2515.github.io/SmartMedBox/?qr=GLM-2026-412';
+    QRCode.toCanvas(document.getElementById('qr-bottle'), targetUrl, { width: 120, margin: 1 });
+    QRCode.toCanvas(document.getElementById('qr-cap'), targetUrl, { width: 90, margin: 1 });
+  </script>
+</body>
+</html>
