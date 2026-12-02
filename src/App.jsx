@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   BellRing,
@@ -27,10 +27,11 @@ import {
 } from 'lucide-react';
 import { INITIAL_PATIENTS_DATA, QR_PACK_CATALOG } from './data/mockDatabase';
 import { playSuccessChime, startMedicationAlarm, stopMedicationAlarm } from './utils/alarmAudio';
-import SmartBox3DView from './components/SmartBox3DView';
-import QrScannerPanel from './components/QrScannerPanel';
-import AuthOnboardingModal from './components/AuthOnboardingModal';
 import LandingAuthScreen from './components/LandingAuthScreen';
+
+const SmartBox3DView = lazy(() => import('./components/SmartBox3DView'));
+const QrScannerPanel = lazy(() => import('./components/QrScannerPanel'));
+const AuthOnboardingModal = lazy(() => import('./components/AuthOnboardingModal'));
 
 const STORAGE_KEY = 'smartmedbox_partitioned_v3';
 
@@ -842,21 +843,25 @@ export default function App() {
             {/* TAB 2: SMART BOX */}
             {activeTab === 'smartbox' && (
               <div className="animate-in">
-                <SmartBox3DView
-                  medicines={medicines}
-                  bleConnected={bleConnected}
-                  onToggleBle={() => setBleConnected((v) => !v)}
-                  onSimulateBoxRemoval={handleSimulateBoxRemoval}
-                  onRefillCell={handleRefillCell}
-                  activeAlarmCellId={activeAlarmMed?.cellId || null}
-                />
+                <Suspense fallback={<div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>Loading Smart Box...</div>}>
+                  <SmartBox3DView
+                    medicines={medicines}
+                    bleConnected={bleConnected}
+                    onToggleBle={() => setBleConnected((v) => !v)}
+                    onSimulateBoxRemoval={handleSimulateBoxRemoval}
+                    onRefillCell={handleRefillCell}
+                    activeAlarmCellId={activeAlarmMed?.cellId || null}
+                  />
+                </Suspense>
               </div>
             )}
 
             {/* TAB 3: QR SCANNER */}
             {activeTab === 'qr' && (
               <div className="animate-in">
-                <QrScannerPanel linkedPacks={medicines} onScanPack={handleScanPack} />
+                <Suspense fallback={<div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>Loading QR Scanner...</div>}>
+                  <QrScannerPanel linkedPacks={medicines} onScanPack={handleScanPack} />
+                </Suspense>
               </div>
             )}
 
@@ -976,13 +981,15 @@ export default function App() {
       </div>
 
       {showAuthModal && (
-        <AuthOnboardingModal
-          patient={patient}
-          onUpdatePatient={(updated) =>
-            updateCurrentPatient((rec) => ({ ...rec, profile: updated }))
-          }
-          onClose={() => setShowAuthModal(false)}
-        />
+        <Suspense fallback={null}>
+          <AuthOnboardingModal
+            patient={patient}
+            onUpdatePatient={(updated) =>
+              updateCurrentPatient((rec) => ({ ...rec, profile: updated }))
+            }
+            onClose={() => setShowAuthModal(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

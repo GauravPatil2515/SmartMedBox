@@ -285,7 +285,18 @@ button {
 }
 
 .animate-in {
-  animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes scanSweep {
+  0% { top: 2px; opacity: 0.9; }
+  50% { top: 38px; opacity: 1; }
+  100% { top: 2px; opacity: 0.9; }
+}
+
+.qr-scan-beam {
+  animation: scanSweep 0.65s ease-in-out infinite;
 }
 
 @keyframes pulseRing {

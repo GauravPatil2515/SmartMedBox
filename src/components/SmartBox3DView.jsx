@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Eye,
 } from 'lucide-react';
+import RealisticBottle3D from './RealisticBottle3D';
 
 export default function SmartBox3DView({
   medicines,
@@ -165,129 +166,15 @@ export default function SmartBox3DView({
             border: '1px solid var(--border)',
           }}
         >
-          {/* Stage 1: Interactive 2D/3D Bottle with QR Cap */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '12px 0',
-              perspective: 800,
-            }}
-          >
-            <div
-              style={{
-                transform: viewMode === '3d' ? 'rotateY(-14deg) rotateX(4deg)' : 'none',
-                transition: 'transform 0.4s ease',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-              }}
-            >
-              {/* Bottle Cap with QR */}
-              <div
-                onClick={() => setCapOpen((v) => !v)}
-                style={{
-                  width: 96,
-                  height: 36,
-                  borderRadius: '10px 10px 4px 4px',
-                  background: viewMode === '3d'
-                    ? 'linear-gradient(90deg, #e2e8f0 0%, #ffffff 45%, #cbd5e1 100%)'
-                    : '#f8fafc',
-                  border: '2px solid #4f6ef7',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 5,
-                  cursor: 'pointer',
-                  transform: capOpen ? 'translateY(-18px) rotate(-12deg)' : 'translateY(0)',
-                  transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
-                  boxShadow: viewMode === '3d' ? '0 8px 16px rgba(15,23,42,0.12)' : 'none',
-                  position: 'relative',
-                }}
-                title="Click to open/close cap"
-              >
-                <QrCode size={18} color="#4f6ef7" />
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#1e293b' }}>QR CAP</span>
-
-                {qrScanning && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: -4,
-                      borderRadius: 12,
-                      border: '2px solid #10b981',
-                      boxShadow: '0 0 18px rgba(16, 185, 129, 0.7)',
-                    }}
-                  />
-                )}
-              </div>
-
-              {/* Bottle Neck */}
-              <div
-                style={{
-                  width: 72,
-                  height: 12,
-                  background: '#cbd5e1',
-                  borderLeft: '1.5px solid #94a3b8',
-                  borderRight: '1.5px solid #94a3b8',
-                }}
-              />
-
-              {/* Amber Bottle Body + Label */}
-              <div
-                style={{
-                  width: 124,
-                  height: 152,
-                  borderRadius: '18px 18px 14px 14px',
-                  background: viewMode === '3d'
-                    ? 'linear-gradient(90deg, #92400e 0%, #d97706 38%, #b45309 75%, #78350f 100%)'
-                    : '#fffbeb',
-                  border: viewMode === '3d' ? '2px solid #78350f' : '2px dashed #d97706',
-                  boxShadow: viewMode === '3d' ? '12px 16px 28px rgba(120, 53, 15, 0.25)' : 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: 10,
-                }}
-              >
-                {/* White Pharmacy Label on Bottle */}
-                <div
-                  style={{
-                    width: '100%',
-                    background: '#fff',
-                    borderRadius: 8,
-                    padding: '8px 7px',
-                    textAlign: 'center',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-                  }}
-                >
-                  <div style={{ fontSize: 8.5, fontWeight: 800, color: '#4f6ef7' }}>VERIFIED RX</div>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
-                    {activeMed.name}
-                  </div>
-                  <div style={{ fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
-                    {activeMed.dispensedQty} Tabs • {activeMed.batchNumber}
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 5,
-                      fontSize: 8.5,
-                      fontWeight: 700,
-                      color: qrVerified ? '#10b981' : '#f59e0b',
-                    }}
-                  >
-                    {qrScanning ? 'Scanning QR...' : qrVerified ? '✓ Batch & Exp OK' : 'Pending Scan'}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10, fontWeight: 600 }}>
-              1. Dispensed Bottle ({capOpen ? 'Cap Open' : 'Cap Sealed'})
-            </div>
-          </div>
+          {/* Stage 1: Realistic Interactive 3D/2D Bottle with QR Cap */}
+          <RealisticBottle3D
+            medicine={activeMed}
+            capOpen={capOpen}
+            qrScanning={qrScanning}
+            qrVerified={qrVerified}
+            viewMode={viewMode}
+            onToggleCap={() => setCapOpen((v) => !v)}
+          />
 
           {/* Stage 2: Transfer Flow Explanation */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', textAlign: 'center' }}>
