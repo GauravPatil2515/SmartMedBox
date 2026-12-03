@@ -28,6 +28,7 @@ import {
 import { INITIAL_PATIENTS_DATA, QR_PACK_CATALOG } from './data/mockDatabase';
 import { playSuccessChime, startMedicationAlarm, stopMedicationAlarm } from './utils/alarmAudio';
 import LandingAuthScreen from './components/LandingAuthScreen';
+const AlarmSchedulerModal = lazy(() => import('./components/AlarmSchedulerModal'));
 
 const SmartBox3DView = lazy(() => import('./components/SmartBox3DView'));
 const QrScannerPanel = lazy(() => import('./components/QrScannerPanel'));
@@ -56,6 +57,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAlarmModal, setShowAlarmModal] = useState(false);
+  const [scheduledAlarm, setScheduledAlarm] = useState(null);
+  const [countdownSec, setCountdownSec] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const [newRxName, setNewRxName] = useState('Atorvastatin 10 mg');
   const [newRxQty, setNewRxQty] = useState(30);
@@ -152,10 +156,43 @@ export default function App() {
     };
   };
 
-  const handleTriggerAlarm = (medId) => {
-    setActiveAlarmMedId(medId || medicines[0]?.qrCodeId);
+  const handleTriggerAlarm = (medId, withVoice = true) => {
+    const targetId = medId || medicines[0]?.qrCodeId;
+    const med = medicines.find((m) => m.qrCodeId === targetId);
+    setActiveAlarmMedId(targetId);
     setSnoozedUntil(null);
-    startMedicationAlarm();
+    setScheduledAlarm(null);
+    setCountdownSec(null);
+    startMedicationAlarm(med?.name || 'your medication', med?.dosageGuide?.dose || '', withVoice);
+  };
+
+  // Real-time scheduled alarm watcher (checks every 500ms)
+  useEffect(() => {
+    if (!scheduledAlarm) {
+      setCountdownSec(null);
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.ceil((scheduledAlarm.targetMs - Date.now()) / 1000);
+      if (remaining <= 0) {
+        const targetMedId = scheduledAlarm.medId;
+        const useVoice = scheduledAlarm.withVoice;
+        setScheduledAlarm(null);
+        setCountdownSec(null);
+        handleTriggerAlarm(targetMedId, useVoice);
+      } else {
+        setCountdownSec(remaining);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 500);
+    return () => clearInterval(timer);
+  }, [scheduledAlarm, medicines]);
+
+  const handleScheduleAlarm = ({ medId, targetMs, withVoice, label }) => {
+    const med = medicines.find((m) => m.qrCodeId === medId);
+    setScheduledAlarm({ medId, targetMs, withVoice, label });
+    setToastMessage(`Alarm set for ${med?.name || 'medicine'} (${label})`);
   };
 
   const handleSnoozeAlarm = () => {
@@ -409,9 +446,9 @@ export default function App() {
               onClick={() =>
                 activeAlarmMedId
                   ? stopMedicationAlarm() || setActiveAlarmMedId(null)
-                  : handleTriggerAlarm(primaryMed?.qrCodeId)
+                  : setShowAlarmModal(true)
               }
-              title={activeAlarmMedId ? 'Silence Alarm' : 'Test Reminder Alarm'}
+              title={activeAlarmMedId ? 'Silence Alarm' : 'Set Medication Alarm'}
               style={
                 activeAlarmMedId
                   ? { background: '#fef2f2', color: '#ef4444', borderColor: '#fecaca' }
@@ -635,6 +672,11 @@ export default function App() {
                           <span className="badge badge-glass">
                             <Bluetooth size={12} /> {primaryMed.cellId} • {((primaryMed.remainingQty * primaryMed.tabletWeightMg) / 1000).toFixed(2)} g
                           </span>
+                          {countdownSec !== null && (
+                            <span className="badge badge-glass" style={{ background: 'rgba(245, 158, 11, 0.38)' }}>
+                              <Clock size={12} /> Alarm in {countdownSec}s
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: 13, opacity: 0.85, fontWeight: 600 }}>
                           {patient.condition} • Next Dose
@@ -654,9 +696,9 @@ export default function App() {
                         <button
                           className="btn"
                           style={{ background: 'rgba(255,255,255,0.18)', color: '#fff' }}
-                          onClick={() => handleTriggerAlarm(primaryMed.qrCodeId)}
+                          onClick={() => setShowAlarmModal(true)}
                         >
-                          <BellRing size={15} /> Trigger Alarm
+                          <BellRing size={15} /> Set Alarm
                         </button>
                       </div>
                     </div>
@@ -988,6 +1030,18 @@ export default function App() {
               updateCurrentPatient((rec) => ({ ...rec, profile: updated }))
             }
             onClose={() => setShowAuthModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {showAlarmModal && (
+        <Suspense fallback={null}>
+          <AlarmSchedulerModal
+            medicines={medicines}
+            initialMedId={selectedMed?.qrCodeId}
+            onScheduleAlarm={handleScheduleAlarm}
+            onRingNow={(id, withVoice) => handleTriggerAlarm(id, withVoice)}
+            onClose={() => setShowAlarmModal(false)}
           />
         </Suspense>
       )}
